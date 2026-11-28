@@ -1,0 +1,25 @@
+name: Build ZOYY NEBULA
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -q ZOYY-NEBULA-PREMIUM-SOURCE-v14.zip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Resolve Fabric versions
+        run: python3 tools/resolve_versions.py 1.21.11
+        working-directory: zoyy_v7
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.2.1
+      - run: gradle build --stacktrace
+        working-directory: zoyy_v7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZOYY-NEBULA-CLIENT
+          path: zoyy_v7/build/libs/ZOYY-NEBULA-CLIENT.jar
+          if-no-files-found: error
