@@ -6,7 +6,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Cari project
-        run: 8.14.3
+        run: |
           set -e
           found="$(find . -maxdepth 4 -name build.gradle -not -path './.git/*' | head -n1 | xargs -r dirname)"
           if [ -z "$found" ]; then
@@ -27,7 +27,7 @@ jobs:
         working-directory: ${{ env.PROJECT_DIR }}
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 9.
+          gradle-version: 8.14.3
       - run: gradle build --stacktrace
         working-directory: ${{ env.PROJECT_DIR }}
       - uses: actions/upload-artifact@v4
