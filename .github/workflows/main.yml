@@ -1,65 +1,37 @@
 name: Build ZOYY NEBULA
-
-on:
-  push:
-  workflow_dispatch:
-
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Extract source zip
-        run: unzip -q ZOYY-NEBULA-PREMIUM-SOURCE-v14.zip
-
-      - name: Patch Minecraft 1.21.11 API changes
-        working-directory: zoyy-nebula
+      - name: Cari project
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("src/main/java/zoyynebula/optimization/VanillaSettings.java")
-          s = p.read_text()
-          replacements = {
-              "import net.minecraft.client.option.ParticlesMode;": "import net.minecraft.particle.ParticlesMode;",
-              "o().getGraphicsMode().getValue().name()": "o().getPreset().getValue().name()",
-              "o().getGraphicsMode().setValue(GraphicsMode.valueOf(GRAPHICS[i].toUpperCase()))": "o().applyGraphicsMode(GraphicsMode.valueOf(GRAPHICS[i].toUpperCase()))",
-              "o().getGraphicsMode().setValue(GraphicsMode.valueOf(s.graphics))": "o().applyGraphicsMode(GraphicsMode.valueOf(s.graphics))",
-          }
-          for old, new in replacements.items():
-              if old not in s:
-                  raise SystemExit(f"Expected source fragment not found: {old}")
-              s = s.replace(old, new)
-          p.write_text(s)
-          p = Path("src/main/java/zoyynebula/audio/UISoundManager.java")
-          s = p.read_text()
-          old = "PositionedSoundInstance.master(event, pitch, volume)"
-          if old not in s:
-              raise SystemExit(f"Expected source fragment not found: {old}")
-          p.write_text(s.replace(old, "PositionedSoundInstance.ui(event, pitch, volume)"))
-          PY
-
+          set -e
+          found="$(find . -maxdepth 4 -name build.gradle -not -path './.git/*' | head -n1 | xargs -r dirname)"
+          if [ -z "$found" ]; then
+            z="$(find . -maxdepth 3 -iname '*.zip' -not -path './.git/*' | head -n1)"
+            echo "Zip ditemukan: $z"
+            [ -n "$z" ] || { echo "::error::Tidak ada zip atau build.gradle di repo"; ls -R | head -50; exit 1; }
+            mkdir -p _source && unzip -q -o "$z" -d _source
+            found="$(find _source -maxdepth 4 -name build.gradle | head -n1 | xargs -r dirname)"
+          fi
+          echo "PROJECT_DIR=$found" >> "$GITHUB_ENV"
+          echo "Project: $found"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 25
-
-      - name: Resolve real Fabric versions for Minecraft 1.21.11
-        working-directory: zoyy-nebula
+          java-version: 21
+      - name: Resolve Fabric versions
         run: python3 tools/resolve_versions.py 1.21.11
-
+        working-directory: ${{ env.PROJECT_DIR }}
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "9.8.0"
-
-      - name: Build
-        working-directory: zoyy-nebula
-        run: gradle build --stacktrace
-
-      - name: Upload JAR
-        uses: actions/upload-artifact@v4
+          gradle-version: 9.2.1
+      - run: gradle build --stacktrace
+        working-directory: ${{ env.PROJECT_DIR }}
+      - uses: actions/upload-artifact@v4
         with:
-          name: ZOYY-NEBULA-CLIENT
-          path: zoyy-nebula/build/libs/ZOYY-NEBULA-CLIENT.jar
+          name: ZOYY-NEBULA-PREMIUM-v14.zip
+          path: ${{ env.PROJECT_DIR }}/build/libs/ZOYY-NEBULA-CLIENT.jar
           if-no-files-found: error
-          
